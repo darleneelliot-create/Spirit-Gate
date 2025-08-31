@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Spirit Gate</title>
+  <style>
+    @keyframes glow { 
+      0% { box-shadow: 0 0 10px #7c3aed; } 
+      50% { box-shadow: 0 0 30px #a78bfa; } 
+      100% { box-shadow: 0 0 10px #7c3aed; } 
+    }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: radial-gradient(circle at 50% 20%, #0f0b1a, #02010a 60%);
+      color: #eae6ff;
+      font-family: "Garamond", Georgia, serif;
+      text-align: center;
+      padding: 24px;
+    }
+    .gate {
+      max-width: 800px;
+      width: 100%;
+      border: 2px solid #3b2760;
+      border-radius: 16px;
+      padding: 28px;
+      background: rgba(10, 6, 22, 0.8);
+      animation: glow 3s ease-in-out infinite;
+    }
+    .raven { font-size: 3rem; margin-bottom: 8px; }
+    h1 { margin: 6px 0 16px; letter-spacing: 1px; }
+    .btn {
+      display: inline-block;
+      margin-top: 14px;
+      padding: 14px 22px;
+      border-radius: 999px;
+      border: 1px solid #a78bfa;
+      color: #0b0622;
+      background: linear-gradient(135deg, #c4b5fd, #a78bfa, #7c3aed);
+      font-weight: bold;
+      cursor: pointer;
+      user-select: none;
+    }
+    .btn:active { transform: scale(0.98); }
+    .msg {
+      margin-top: 18px;
+      font-size: 1.35rem;
+      line-height: 1.6;
+      color: #efe9ff;
+      text-shadow: 0 0 12px rgba(167,139,250,0.45);
+    }
+    .controls {
+      margin-top: 16px;
+      display: flex;
+      gap: 10px;
+      justify-content: center;
+      flex-wrap: wrap;
+    }
+    .hint { margin-top: 10px; opacity: 0.8; font-size: 0.95rem; }
+    .small { font-size: 0.9rem; opacity: 0.8; }
+    select, input[type=range] {
+      background: rgba(255,255,255,0.08);
+      color: #efe9ff;
+      border: 1px solid #5b4b8a;
+      border-radius: 10px;
+      padding: 8px 10px;
+    }
+  </style>
+</head>
+<body>
+  <div class="gate">
+    <div class="raven">🪶</div>
+    <h1>Spirit Gate</h1>
+    <p class="small">Tap to enter. The Raven will speak a blessing.</p>
+    <button class="btn" id="enterBtn">Tap to Enter</button>
+    <div class="controls">
+      <select id="langSel" aria-label="Language">
+        <option value="en">English</option>
+        <option value="es">Español</option>
+        <option value="auto">Auto (Random EN/ES)</option>
+      </select>
+      <label class="small">Volume <input id="vol" type="range" min="0" max="1" step="0.05" value="0.8"/></label>
+      <button class="btn" id="againBtn" style="display:none;">Speak Again</button>
+      <button class="btn" id="stopBtn" style="display:none;">Stop</button>
+    </div>
+    <div id="spoken" class="msg"></div>
+    <p class="hint">If your phone stays silent, tap “Tap to Enter” once more — some devices require a first touch to allow speech.</p>
+  </div>
+
+  <script>
+    const blessingsEN = [
+      "You are safe here. May clarity land gently, and courage rise within you.",
+      "The door opens for you now. Step in with trust — your path is ready.",
+      "Your ancestors stand behind you. Walk forward; your voice is blessed.",
+      "May fear become a feather and wisdom become your wind.",
+      "Where you stand becomes sacred. Your presence changes the room.",
+      "Let heaviness fall away; only your true light crosses this gate.",
+      "You are guided, guarded, and greatly loved. Proceed in power.",
+      "Your next right step will reveal itself as you breathe."
+    ];
+    const blessingsES = [
+      "Aquí estás a salvo. Que la claridad llegue suave y el valor nazca en ti.",
+      "La puerta se abre para ti. Entra con confianza: tu camino te espera.",
+      "Tus ancestros te respaldan. Avanza; tu voz está bendecida.",
+      "Que el miedo se vuelva pluma y la sabiduría sea tu viento.",
+      "Donde pisas se vuelve sagrado. Tu presencia cambia el espacio.",
+      "Deja caer lo pesado; solo tu luz verdadera cruza este portal.",
+      "Eres guiada, protegida y profundamente amada. Avanza con poder.",
+      "Tu próximo paso correcto se revelará al respirar."
+    ];
+
+    const spoken = document.getElementById('spoken');
+    const enterBtn = document.getElementById('enterBtn');
+    const againBtn = document.getElementById('againBtn');
+    const stopBtn = document.getElementById('stopBtn');
+    const langSel = document.getElementById('langSel');
+    const vol = document.getElementById('vol');
+
+    function pick(arr){ return arr[Math.floor(Math.random()*arr.length)]; }
+
+    function pickBlessing(langMode){
+      if (langMode === 'en') return { text: pick(blessingsEN), lang: 'en-US' };
+      if (langMode === 'es') return { text: pick(blessingsES), lang: 'es-MX' };
+      // auto
+      const isEs = Math.random() < 0.5;
+      return isEs ? { text: pick(blessingsES), lang: 'es-MX' } : { text: pick(blessingsEN), lang: 'en-US' };
+    }
+
+    function speakBlessing(first=false){
+      if (!('speechSynthesis' in window)) {
+        spoken.textContent = "Speech not supported on this device. Here is your blessing: " + pick(blessingsEN);
+        return;
+      }
+      window.speechSynthesis.cancel();
+      const mode = langSel.value;
+      const chosen = pickBlessing(mode);
+      const utter = new SpeechSynthesisUtterance(chosen.text);
+      utter.lang = chosen.lang;
+      utter.volume = parseFloat(vol.value || 0.8);
+      // Prefer enhanced/female voices if available
+      const voices = speechSynthesis.getVoices();
+      const preferred = voices.find(v => v.lang.startsWith(chosen.lang.slice(0,2)) && /Female|Google|Samantha|Paulina|Sofia|Monica|Camila/i.test(v.name));
+      if (preferred) utter.voice = preferred;
+      spoken.textContent = chosen.text;
+      speechSynthesis.speak(utter);
+      againBtn.style.display = 'inline-block';
+      stopBtn.style.display = 'inline-block';
+    }
+
+    enterBtn.addEventListener('click', () => speakBlessing(true));
+    againBtn.addEventListener('click', () => speakBlessing(false));
+    stopBtn.addEventListener('click', () => window.speechSynthesis.cancel());
+
+    if (speechSynthesis && speechSynthesis.onvoiceschanged !== undefined) {
+      speechSynthesis.onvoiceschanged = () => {};
+    }
+  </script>
+</body>
+</html>
